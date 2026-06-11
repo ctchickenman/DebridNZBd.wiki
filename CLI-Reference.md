@@ -14,13 +14,13 @@ Starts the DebridNZBd server. This is the default subcommand — running `debrid
 
 | Flag | Default | Description |
 |------|---------|-------------|
-| `--host` | `0.0.0.0` | Host address to bind to |
+| `--host` | `127.0.0.1` | Host address to bind to |
 | `--port` | `8080` | Port number to listen on |
 
 **Examples:**
 
 ```bash
-# Start with defaults (0.0.0.0:8080)
+# Start with defaults (127.0.0.1:8080)
 debridnzbd run
 
 # Bind to localhost on a custom port
@@ -47,7 +47,7 @@ Resets web UI credentials. This is useful for password recovery when you cannot 
 | `-u`, `--username` | New username (must be ≥3 characters) |
 | `-p`, `--password` | New password (must be ≥6 characters). If omitted, will be prompted interactively. |
 | `--temp` | Generate temporary credentials instead of setting permanent ones (like first launch) |
-| `--db-path` | Path to the SQLite database file. Defaults to the standard location within the admin directory. |
+| `--db-path` | Path to the SQLite database file (default: `admin/debridnzbd.db`) |
 
 **Behavior:**
 

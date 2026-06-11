@@ -32,7 +32,7 @@ The client uses httpx with connection pooling:
 - Maximum keepalive connections: 5
 - Connect timeout: 10 seconds
 - Read/write timeout: configurable (default 30s)
-- Follows redirects automatically
+- Follows redirects: disabled (`follow_redirects=False`) — prevents SSRF via open redirects (HIGH-22)
 
 ### Authentication
 

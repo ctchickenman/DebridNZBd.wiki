@@ -57,6 +57,7 @@ volumes:
 | `/data/downloads/incomplete` | debridnzbd:debridnzbd | 0755 | Active downloads |
 | `/data/downloads/complete` | debridnzbd:debridnzbd | 0755 | Completed downloads |
 | `/data/logs` | debridnzbd:debridnzbd | 0755 | Application logs |
+| `/data/scripts` | debridnzbd:debridnzbd | 0755 | Post-processing scripts |
 
 ### CLI Commands in Docker
 

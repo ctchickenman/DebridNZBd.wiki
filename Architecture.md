@@ -437,6 +437,7 @@ All defaults are seeded into the `config` table on first run. Key sections:
 | `base_url` | `https://api.torbox.app/v1` | Torbox API endpoint |
 | `default_type` | `usenet` | Default download type for unrecognized URLs |
 | `auto_check_cached` | `1` | Check cached availability before submitting |
+| `default_post_processing` | `-1` | Default post-processing level for Torbox downloads |
 | `download_on_complete` | `1` | Auto-download CDN files to local disk |
 | `cdn_download_concurrency` | `2` | Max simultaneous CDN downloads |
 | `poll_interval` | `5` | Seconds between Torbox state polls |
@@ -598,4 +599,5 @@ Test framework: pytest + pytest-asyncio + respx (for httpx mocking)
 | `test_addfile.py` | 19 | File upload type detection, NZB/torrent upload, multipart form handling |
 | `test_qbittorrent.py` | 40 | SID auth, CSRF, torrent CRUD, state mapping, filters, categories, tags, transfer, sync |
 | `test_web_auth.py` | 45 | Session CRUD, rate limiting, path classification, middleware, setup redirect, trusted networks |
-| **Total** | **317** | |
+| `test_cli.py` | 16 | CLI parser, reset-password subcommand, credential generation, validation, interactive prompt |
+| **Total** | **333** | |

@@ -95,7 +95,7 @@ A malicious or compromised Torbox server could set `Retry-After: 86400` (24 hour
 
 The `api_key`, `nzb_key`, and `disable_api_key` keywords could be modified through the generic `set()` method, enabling auth bypass or credential replacement.
 
-*Fix:* Added `RESTRICTED_KEYWORDS` frozenset containing `api_key`, `nzb_key`, and `disable_api_key`. The `set()` method now rejects any write to these keywords, regardless of section.
+*Fix:* Added `SECTION_RESTRICTED_KEYWORDS` dict mapping sections to their restricted keywords: `{"misc": frozenset({"api_key", "nzb_key", "password", "username"}), "special": frozenset({"disable_api_key"})}`. The `set()` method now rejects writes to these keywords within their respective sections. `username` was added in HIGH-46.
 
 **FIXED — HIGH-11: `get_section()` returns secrets without redaction**
 
@@ -259,7 +259,7 @@ The `PROTECTED_SECTIONS` frozenset only contained `{"_internal", "misc"}`. The `
 
 The `RESTRICTED_KEYWORDS` set did not include `password`, meaning a full-API-key holder could change the web UI password via `set_config`.
 
-*Fix:* Added `password` to `RESTRICTED_KEYWORDS`: `frozenset({"api_key", "nzb_key", "disable_api_key", "password"})`. Note: `SENSITIVE_KEYWORDS` duplication between `auth.py` and `config_store.py` remains a LOW concern (see LOW-31).
+*Fix:* Added `password` and `username` to `SECTION_RESTRICTED_KEYWORDS["misc"]`: `frozenset({"api_key", "nzb_key", "password", "username"})`. Note: `SENSITIVE_KEYWORDS` duplication between `auth.py` and `config_store.py` remains a LOW concern (see LOW-31).
 
 ---
 
@@ -343,7 +343,7 @@ When `config` was `None` (before lifespan handler completion), the middleware gr
 
 Directories and the database file were created with default umask permissions and only later `chmod`'d to restrictive permissions. Between creation and `chmod`, files were world-readable on multi-user systems.
 
-*Fix:* Changed `admin_path.mkdir()` to use `mode=0o700` from creation, eliminating the window. Retained `os.chmod()` as a fallback for pre-existing directories.
+*Fix:* Changed `admin_path.mkdir()` to use `mode=0o755` from creation (permissive, for Docker restricted filesystem compatibility), then immediately `os.chmod(str(admin_path), 0o700)` to tighten to owner-only. This eliminates the TOCTOU window on standard filesystems while ensuring accessibility on restricted filesystems (NFS, CIFS/SMB) where `chown`/`chmod` may fail.
 
 **FIXED — HIGH-30: No Content-Security-Policy header**
 
@@ -427,9 +427,9 @@ The NZB key included `pause` and `resume` modes, which operate on the global dow
 
 *Location:* `app.py` — lifespan handler
 
-Download and log directories were created with default umask permissions (typically `0o755`), unlike the admin directory which uses `0o700`. On shared systems, other local users could list downloaded files and log contents.
+Download and log directories were created with default umask permissions (which could produce `0o777` or other permissive modes depending on the system umask), unlike the admin directory which uses restrictive permissions. On shared systems, other local users could write to these directories.
 
-*Fix:* Changed directory creation to use `mode=0o755` explicitly, ensuring owner-only write access regardless of umask.
+*Fix:* Changed directory creation to use `mode=0o755` explicitly (owner rwx, group/others r-x), ensuring owner-only write access regardless of system umask.
 
 **FIXED — MED-38: Diskspace error message leaks allowed directory paths**
 
@@ -565,16 +565,17 @@ Both files independently define `SENSITIVE_KEYWORDS` with identical contents. Th
 
 | Test Module | Tests | Coverage Area |
 |-------------|-------|---------------|
-| `test_database.py` | 24 | SQLite schema, migrations, CRUD |
-| `test_config_store.py` | 62 | Seeding, reads/writes, security (restricted keywords, section-protected keywords, protected sections, redaction, name length, bool parsing, credential management) |
-| `test_auth.py` | 39 | Auth, API keys, NZB key scope, config security, disk space, app security (docs disabled, headers, 503 startup, body size limit) |
-| `test_torbox_client.py` | 89 | Endpoints, errors, retries, validation, SSRF prevention (private IPs, decimal/hex/octal IPs), redirect policy |
-| `test_web_auth.py` | 45 | Session CRUD, rate limiting, path classification, middleware, setup redirect, trusted networks, credential validation |
-| `test_qbittorrent.py` | 40 | SID auth, CSRF, torrent CRUD, state mapping, filters, categories, tags, transfer, sync |
+| `test_database.py` | 24 | SQLite schema, migrations, CRUD, categories, config, singleton |
+| `test_config_store.py` | 62 | Seeding, type-safe reads/writes, security (redaction, protected sections, restricted keywords, credential management) |
+| `test_auth.py` | 39 | Auth middleware, API key validation, NZB key restrictions, router dispatch, security (docs disabled, headers, 503 startup, body size limit) |
+| `test_torbox_client.py` | 89 | All Torbox API endpoints, error handling, retries, auth, SSRF prevention, context manager, edge cases |
 | `test_addfile.py` | 19 | File upload type detection, NZB/torrent upload, multipart form handling |
-| **Total** | **317** | |
+| `test_qbittorrent.py` | 40 | SID auth, CSRF, torrent CRUD, state mapping, filters, categories, tags, transfer, sync |
+| `test_web_auth.py` | 45 | Session CRUD, rate limiting, path classification, middleware, setup redirect, trusted networks |
+| `test_cli.py` | 16 | CLI parser, reset-password subcommand, credential generation, validation, interactive prompt |
+| **Total** | **333** | |
 
-All 317 tests pass.
+All 333 tests pass.
 
 ---
 
