@@ -98,7 +98,8 @@ The following return empty JSON:
 
 - **Independent auth**: The qBittorrent `/api/v2/` prefix bypasses the SABnzbd auth middleware (which only intercepts exact `/api`). SID validation is handled by the `require_sid` dependency.
 - **Local-only pause**: Torbox doesn't support pausing individual torrents. When `torrents/stop` is called, the job status is set to `Paused` locally in SQLite. The state-sync poller skips `Paused` jobs to prevent overwriting the local state.
-- **Hash-based identification**: qBittorrent uses info hashes to identify torrents. For torrent-type jobs, the `torbox_hash` field is used directly. For usenet/webdl jobs, a SHA-1 hash of the `nzo_id` is synthesized (configurable via `torbox.qbit_show_all_types`).
+- **Hash-based identification**: qBittorrent uses info hashes to identify torrents. For torrent-type jobs, the `torbox_hash` field is used directly. For usenet/webdl jobs, a SHA-1 hash of the `nzo_id` is synthesized.
+- **Type-based API separation**: The qBittorrent API only shows torrent-type jobs. Usenet jobs are shown in the SABnzbd API, and webdl jobs are processed in the background but hidden from both APIs. The web UI shows all types. Actions (delete, pause, resume) work across all types by hash regardless of which API is used.
 - **Session timeout**: SID cookies expire after 1 hour of inactivity. Login is rate-limited to 5 failures per minute per IP.
 
 ## State Mapping
@@ -134,7 +135,6 @@ qBittorrent-related settings are stored in the `torbox` config section:
 
 | Section | Key | Default | Description |
 |---|---|---|---|
-| `torbox` | `qbit_show_all_types` | `0` | Show usenet/webdl jobs in qBittorrent API (0 = torrent only) |
 | `torbox` | `qbit_dl_limit` | `0` | Download speed limit in bytes/s (0 = unlimited) |
 | `torbox` | `qbit_version` | `4.6.3` | Emulated qBittorrent version string |
 | `torbox` | `qbit_webapi_version` | `2.11.2` | Emulated WebUI API version string |
