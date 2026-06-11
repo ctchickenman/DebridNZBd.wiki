@@ -344,7 +344,9 @@ Each cycle:
    - `GET /api/torrents/mylist?bypass_cache=true`
    - `GET /api/webdl/mylist?bypass_cache=true`
 3. **For each matching download**, calls `_update_job_from_torbox()`.
-4. **Skips locally-paused jobs** — jobs with `Paused` status are not overwritten
+4. **Computes download speed** from `sizeleft` delta between poll cycles.
+5. **Detects stalled downloads** — if `percentage` is unchanged for 60+ seconds while status is "Downloading" or "Fetching", the download is considered stalled and automatic retry is attempted.
+6. **Skips locally-paused jobs** — jobs with `Paused` status are not overwritten
    by the poller. This prevents a locally-paused job from being un-paused when
    Torbox reports it as downloading.
 
@@ -364,11 +366,35 @@ Torbox status strings are mapped to local SABnzbd-compatible values:
 | `completed`           | `Complete`        | Request CDN link, move to history    |
 | `cached`              | `Complete`         | Request CDN link, move to history    |
 | `error`               | `Failed`          | Move to history with fail message    |
+| `stalled`             | `Failed`          | Move to history with fail message    |
 | `failed`              | `Failed`           | Move to history with fail message    |
 | Unknown               | `Queued`           | No change (safe fallback)            |
 
 Jobs in `Complete`, `Failed`, `Fetching`, or `Paused` status are skipped
 by the poller (they've already been handled or are locally managed).
+
+### Stalled Download Detection and Retry
+
+When a download shows no progress (percentage unchanged) for 60+ seconds while
+its status is "Downloading" or "Fetching", the state sync poller detects it as
+stalled and attempts automatic recovery:
+
+1. **First retry (after 60s stall):** Sends Reannounce (torrents) or Resume (usenet) to Torbox. WebDL has no resume command, so it skips to step 2 on the next cycle.
+2. **Second retry (after another 60s stall):** Deletes the download from Torbox and re-submits the original URL via the `addurl` logic, creating a new job with a fresh `nzo_id`.
+3. **Give up (after another 60s stall):** Marks the job as `Failed` with message "Download stalled: no progress after retry" and moves it to history.
+
+Each retry resets the 60-second stall timer, giving the download a fresh window
+to show progress. Stall state is tracked in three `jobs` table columns:
+
+| Column | Type | Purpose |
+|--------|------|---------|
+| `last_progress_change` | REAL | Timestamp of last percentage change |
+| `stalled_since` | REAL | Timestamp when stall was first detected (0 = not stalled) |
+| `stall_retries` | INTEGER | Number of automatic retry attempts (0, 1, or 2) |
+
+Manual retry is available via `?mode=retry_stalled&nzo_id=XXX`, which sends
+Reannounce/Resume and resets the stall counters. The web UI shows a Retry
+button (↻) for stalled downloads with the stall duration displayed.
 
 ### Completion: CDN Link and History
 
@@ -532,6 +558,7 @@ qBittorrent clients monitor progress through the sync endpoint:
 | Queued | `queuedDL` |
 | Downloading (speed > 0) | `downloading` |
 | Downloading (speed = 0) | `stalledDL` |
+| Stalled (locally detected) | `stalledDL` |
 | Paused | `pausedDL` |
 | Fetching | `moving` |
 | Complete | `uploading` |

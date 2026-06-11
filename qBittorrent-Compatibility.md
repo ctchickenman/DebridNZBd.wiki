@@ -101,6 +101,8 @@ The following return empty JSON:
 - **Hash-based identification**: qBittorrent uses info hashes to identify torrents. For torrent-type jobs, the `torbox_hash` field is used directly. For usenet/webdl jobs, a SHA-1 hash of the `nzo_id` is synthesized.
 - **Type-based API separation**: The qBittorrent API only shows torrent-type jobs. Usenet jobs are shown in the SABnzbd API, and webdl jobs are processed in the background but hidden from both APIs. The web UI shows all types. Actions (delete, pause, resume) work across all types by hash regardless of which API is used.
 - **Session timeout**: SID cookies expire after 1 hour of inactivity. Login is rate-limited to 5 failures per minute per IP.
+- **Stalled download detection**: Downloads with no progress for 60+ seconds are detected as stalled by the state sync poller and shown with `stalledDL` state. Automatic retry is attempted (Reannounce for torrents, Resume for usenet), followed by restart (delete + re-add) if the first attempt fails. Manual retry is available via the `?mode=retry_stalled` SABnzbd API endpoint or the web UI retry button.
+- **Speed tracking**: Download speed is computed from `sizeleft` changes between poll cycles. This enables the qBittorrent API to correctly distinguish between `downloading` (active, speed > 0) and `stalledDL` (no progress) states.
 
 ## State Mapping
 
@@ -111,6 +113,7 @@ DebridNZBd status values are translated to qBittorrent states for API responses:
 | Queued | `queuedDL` | Waiting in Torbox queue |
 | Downloading (speed > 0) | `downloading` | Active download |
 | Downloading (speed = 0) | `stalledDL` | Download started but stalled |
+| Stalled (locally detected) | `stalledDL` | No progress for 60+ seconds |
 | Paused | `pausedDL` | Locally paused only |
 | Fetching | `moving` | CDN download in progress |
 | Complete | `uploading` | qBittorrent convention for completed+seeding |

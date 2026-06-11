@@ -2,7 +2,7 @@
 
 Welcome to the DebridNZBd documentation wiki.
 
-DebridNZBd is a SABnzbd-compatible API server that routes downloads through the Torbox debrid service. It also implements the qBittorrent WebUI API for torrent management client integration.
+DebridNZBd is a SABnzbd-compatible API server that routes downloads through the Torbox debrid service. It also implements the qBittorrent WebUI API for torrent management client integration. Downloads that stall (no progress for 60+ seconds) are automatically detected and retried.
 
 ## Wiki Pages
 
