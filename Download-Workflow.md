@@ -394,8 +394,11 @@ to show progress. Stall state is tracked in three `jobs` table columns:
 
 Manual retry is available via `?mode=retry_stalled&nzo_id=XXX`, which sends
 Reannounce/Resume and resets the stall counters. In the web UI, the Retry
-button (↻) appears alongside Pause and Delete for stalled downloads (not
-replacing them), with the stall duration displayed in the speed column.
+button (↻) is available on all active downloads — not just stalled ones.
+For stalled downloads it appears as a filled blue button alongside Pause
+and Delete; for normal downloads it appears as a subtle outline button.
+The stall duration is displayed in the speed column when a download is
+stalled.
 
 ### Completion: CDN Link and History
 

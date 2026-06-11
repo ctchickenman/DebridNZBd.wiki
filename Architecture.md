@@ -75,7 +75,7 @@ When a download stalls (no progress for 60+ seconds), the state sync poller auto
 2. **Second retry** — Deletes the download from Torbox and re-submits the original URL, creating a new job.
 3. **Give up** — After the third stall, marks the job as Failed and moves to history.
 
-Each retry resets the 60-second stall timer. The `?mode=retry_stalled&nzo_id=XXX` API mode provides manual retry, sending Reannounce/Resume and resetting the stall counters. In the web UI, stalled downloads show a Retry button (↻) alongside the normal Pause and Delete buttons (not replacing them), with the stall duration displayed in the speed column.
+Each retry resets the 60-second stall timer. The `?mode=retry_stalled&nzo_id=XXX` API mode provides manual retry, sending Reannounce/Resume and resetting the stall counters. In the web UI, a Retry button (↻) is available on all active downloads — not just stalled ones. For stalled downloads it appears as a filled blue button alongside Pause and Delete; for normal downloads it appears as a subtle outline button. The stall duration is displayed in the speed column when a download is stalled.
 
 See [[Download-Workflow]] for more detail on the download pipeline.
 
