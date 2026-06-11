@@ -13,6 +13,7 @@ DebridNZBd is a SABnzbd-compatible API server that routes downloads through the 
 - **[[Torbox-Client]]** — Torbox API client adapter reference
 - **[[qBittorrent-Compatibility]]** — qBittorrent WebUI API endpoint mapping
 - **[[CLI-Reference]]** — Command-line subcommands (run, reset-password)
+- **[[Docker-Deployment]]** — Docker image, entrypoint, volumes, and permissions
 - **[[Dead-Code]]** — Identified dead code and cleanup notes
 
 ## Quick Links
@@ -20,3 +21,11 @@ DebridNZBd is a SABnzbd-compatible API server that routes downloads through the 
 - **Repository:** https://github.com/ctchickenman/DebridNZBd
 - **Docker Image:** `ghcr.io/ctchickenman/debridnzbd:latest`
 - **Report Issues:** https://github.com/ctchickenman/DebridNZBd/issues
+
+## Docker Quick Start
+
+```bash
+docker compose up -d
+```
+
+The container starts as root to fix volume ownership, then drops to UID 1000 (`debridnzbd`). Do **not** set `--user` or `user:` — this bypasses the entrypoint's privilege drop. See [[Docker-Deployment]] for details.

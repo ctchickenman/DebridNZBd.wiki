@@ -1,0 +1,82 @@
+## Docker Deployment
+
+The Docker image uses a multi-stage build pattern:
+
+1. **Builder stage** — Installs the package and dependencies into a virtual environment at `/opt/debridnzbd`
+2. **Runtime stage** — Copies the venv into a minimal `python:3.12-slim-bookworm` image, installs `gosu` for privilege dropping
+
+### Entrypoint and Privilege Management
+
+The container starts as root via `docker-entrypoint.sh`:
+
+```bash
+#!/bin/sh
+set -e
+chown -R debridnzbd:debridnzbd /data 2>/dev/null || true
+exec gosu debridnzbd "$@"
+```
+
+1. **Fix ownership** — `chown -R debridnzbd:debridnzbd /data` ensures the named volume is writable by the application user. This handles the common case where Docker creates volumes owned by `root:root`.
+2. **Drop privileges** — `gosu debridnzbd` switches to UID 1000 before executing the CMD (uvicorn). This ensures the application never runs as root.
+3. **Execute** — `exec` replaces the shell process with the application, preserving signal handling (SIGTERM for graceful shutdown).
+
+### Important Notes
+
+- **Do not set `--user` or `user:` in Docker/Docker Compose** — this would prevent the entrypoint from running as root, breaking the ownership fix and privilege drop.
+- **Host bind mounts** — For host directories bind-mounted to `/data` or `/data/downloads`, ensure they are writable by UID 1000:
+  ```bash
+  chown -R 1000:1000 /path/to/downloads
+  ```
+- **Named volumes** — Work automatically; the entrypoint fixes ownership on every container start.
+
+### Docker Compose
+
+```yaml
+services:
+  debridnzbd:
+    image: ghcr.io/ctchickenman/debridnzbd:latest
+    container_name: debridnzbd
+    ports:
+      - "8080:8080"
+    volumes:
+      - debridnzbd-data:/data
+      - /path/to/downloads:/data/downloads
+    environment:
+      - TZ=UTC
+    restart: unless-stopped
+
+volumes:
+  debridnzbd-data:
+```
+
+### Directory Structure
+
+| Path | Owner | Permissions | Purpose |
+|------|-------|-------------|---------|
+| `/data` | debridnzbd:debridnzbd | 0755 | Base data directory |
+| `/data/admin` | debridnzbd:debridnzbd | 0700 | Database and config (owner-only) |
+| `/data/admin/debridnzbd.db` | debridnzbd:debridnzbd | 0600 | SQLite database (owner-only) |
+| `/data/downloads/incomplete` | debridnzbd:debridnzbd | 0755 | Active downloads |
+| `/data/downloads/complete` | debridnzbd:debridnzbd | 0755 | Completed downloads |
+| `/data/logs` | debridnzbd:debridnzbd | 0755 | Application logs |
+
+### CLI Commands in Docker
+
+```bash
+# Generate temporary credentials
+docker exec -it debridnzbd python -m debridnzbd reset-password --temp
+
+# Set permanent credentials
+docker exec -it debridnzbd python -m debridnzbd reset-password -u myuser -p mypassword
+```
+
+### Troubleshooting
+
+**Permission denied errors:**
+
+If you see `PermissionError: [Errno 13] Permission denied: 'admin/debridnzbd.db'` in the container logs, the entrypoint script should fix this automatically on the next restart. If the issue persists (e.g., with host bind mounts), ensure the host directory is writable by UID 1000:
+
+```bash
+chown -R 1000:1000 /path/to/host/data
+docker compose restart debridnzbd
+```
