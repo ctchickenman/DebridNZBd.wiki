@@ -9,7 +9,7 @@ The Docker image uses a multi-stage build pattern:
 
 The container starts as root via `docker-entrypoint.sh`:
 
-1. **Fix ownership** — `chown -R debridnzbd:debridnzbd /data` ensures the named volume is writable by the application user. If `chown` fails (NFS with `root_squash`, CIFS/SMB, FAT32), the entrypoint falls back to `chmod -R a+rwX /data` to make the directory world-writable so the app can function.
+1. **Fix ownership and permissions** — `chown -R debridnzbd:debridnzbd /data` ensures the named volume is writable by the application user. Then `chmod -R a+rwX /data` always runs as a safety net — on restricted filesystems (NFS with `root_squash`, CIFS/SMB, FAT32), `chown` may silently fail (returning exit code 0 without changing ownership), so the `chmod` ensures directories are traversable and files are writable regardless.
 2. **Drop privileges** — The entrypoint tries multiple methods to switch to UID 1000 (`debridnzbd`):
    - **gosu** — preferred, proper signal handling and exit code forwarding
    - **setpriv** — `util-linux`, works in most environments where gosu is blocked
@@ -24,8 +24,8 @@ The container starts as root via `docker-entrypoint.sh`:
   ```bash
   chown -R 1000:1000 /path/to/downloads
   ```
-- **Named volumes** — Work automatically; the entrypoint fixes ownership on every container start.
-- **Restricted filesystems** — On filesystems that don't support Unix ownership (NFS with `root_squash`, SMB/CIFS, FAT32), the entrypoint makes `/data` world-writable as a fallback. The `admin/` directory is created with `0o755` permissions first, then tightened to `0o700` if the filesystem supports it.
+- **Named volumes** — Work automatically; the entrypoint fixes ownership and permissions on every container start.
+- **Restricted filesystems** — On filesystems that don't support Unix ownership (NFS with `root_squash`, SMB/CIFS, FAT32), `chown` silently fails and `chmod` ensures accessibility. The `admin/` directory is created with `0o755` permissions first, then tightened to `0o700` if the filesystem supports it. The app also handles `PermissionError` on `Path.exists()` calls gracefully, logging warnings and attempting to proceed.
 
 ### Docker Compose
 
