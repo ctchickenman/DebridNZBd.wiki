@@ -9,7 +9,7 @@ The Docker image uses a multi-stage build pattern:
 
 The container starts as root via `docker-entrypoint.sh`:
 
-1. **Fix ownership** — `chown -R debridnzbd:debridnzbd /data` ensures the named volume is writable by the application user. This handles the common case where Docker creates volumes owned by `root:root`.
+1. **Fix ownership** — `chown -R debridnzbd:debridnzbd /data` ensures the named volume is writable by the application user. If `chown` fails (NFS with `root_squash`, CIFS/SMB, FAT32), the entrypoint falls back to `chmod -R a+rwX /data` to make the directory world-writable so the app can function.
 2. **Drop privileges** — The entrypoint tries multiple methods to switch to UID 1000 (`debridnzbd`):
    - **gosu** — preferred, proper signal handling and exit code forwarding
    - **setpriv** — `util-linux`, works in most environments where gosu is blocked
@@ -25,7 +25,7 @@ The container starts as root via `docker-entrypoint.sh`:
   chown -R 1000:1000 /path/to/downloads
   ```
 - **Named volumes** — Work automatically; the entrypoint fixes ownership on every container start.
-- **Rootless Docker / Podman** — If privilege-dropping methods are blocked by the container runtime, the entrypoint will log a warning and run as root. This is safe but not recommended for production.
+- **Restricted filesystems** — On filesystems that don't support Unix ownership (NFS with `root_squash`, SMB/CIFS, FAT32), the entrypoint makes `/data` world-writable as a fallback. The `admin/` directory is created with `0o755` permissions first, then tightened to `0o700` if the filesystem supports it.
 
 ### Docker Compose
 
@@ -52,7 +52,7 @@ volumes:
 | Path | Owner | Permissions | Purpose |
 |------|-------|-------------|---------|
 | `/data` | debridnzbd:debridnzbd | 0755 | Base data directory |
-| `/data/admin` | debridnzbd:debridnzbd | 0700 | Database and config (owner-only) |
+| `/data/admin` | debridnzbd:debridnzbd | 0755 → 0700 | Database and config (tightened to owner-only when possible) |
 | `/data/admin/debridnzbd.db` | debridnzbd:debridnzbd | 0600 | SQLite database (owner-only) |
 | `/data/downloads/incomplete` | debridnzbd:debridnzbd | 0755 | Active downloads |
 | `/data/downloads/complete` | debridnzbd:debridnzbd | 0755 | Completed downloads |
@@ -72,12 +72,15 @@ docker exec -it debridnzbd python -m debridnzbd reset-password -u myuser -p mypa
 
 **Permission denied errors:**
 
-If you see `PermissionError: [Errno 13] Permission denied: 'admin/debridnzbd.db'` in the container logs, the entrypoint script should fix this automatically on the next restart. If the issue persists (e.g., with host bind mounts), ensure the host directory is writable by UID 1000:
+If you see `PermissionError: [Errno 13] Permission denied: 'admin/debridnzbd.db'` in the container logs:
 
-```bash
-chown -R 1000:1000 /path/to/host/data
-docker compose restart debridnzbd
-```
+1. The entrypoint script should fix this automatically on restart by fixing `/data` ownership
+2. On restricted filesystems (NFS, SMB/CIFS), the entrypoint will make `/data` world-writable as a fallback
+3. For host bind mounts, ensure the host directory is writable by UID 1000:
+   ```bash
+   chown -R 1000:1000 /path/to/host/data
+   docker compose restart debridnzbd
+   ```
 
 **"operation not permitted" when switching user:**
 
