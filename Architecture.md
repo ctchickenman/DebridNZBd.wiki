@@ -71,11 +71,19 @@ _See the [System Architecture diagram](https://github.com/ctchickenman/DebridNZB
 
 When a download stalls (no progress for 60+ seconds), the state sync poller automatically attempts recovery:
 
-1. **First retry** — Sends Reannounce (torrents) or Resume (usenet) to Torbox. WebDL skips to step 2.
+1. **First retry** — Checks if the download is available on Torbox CDN (completed/cached/seeding). If so, transitions the job to Fetching so the CDN processor re-downloads the file. Otherwise, sends Reannounce (torrents) or Resume (usenet) to Torbox.
 2. **Second retry** — Deletes the download from Torbox and re-submits the original URL, creating a new job.
 3. **Give up** — After the third stall, marks the job as Failed and moves to history.
 
-Each retry resets the 60-second stall timer. The `?mode=retry_stalled&nzo_id=XXX` API mode provides manual retry, sending Reannounce/Resume and resetting the stall counters. In the web UI, a Retry button (↻) is available on all active downloads — not just stalled ones. For stalled downloads it appears as a filled blue button alongside Pause and Delete; for normal downloads it appears as a subtle outline button. The stall duration is displayed in the speed column when a download is stalled.
+Each retry resets the 60-second stall timer. The `?mode=retry_stalled&nzo_id=XXX` API mode provides manual retry with smart recovery:
+- **CDN-available** (completed/cached/seeding on Torbox): Sets job to Fetching for CDN re-download
+- **Still in progress on Torbox**: Sends Reannounce/Resume as fallback
+- **Not found on Torbox**: Returns warning; stall counters are still reset
+
+In the web UI, a Retry button (↻) is available on all non-terminal downloads:
+- **Stalled** downloads: filled blue button ("Retry stalled download")
+- **Fetching** downloads: filled blue button ("Retry CDN download")
+- **Other active** downloads: subtle outline button ("Retry download")
 
 See [[Download-Workflow]] for more detail on the download pipeline.
 

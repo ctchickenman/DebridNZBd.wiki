@@ -392,13 +392,18 @@ to show progress. Stall state is tracked in three `jobs` table columns:
 | `stalled_since` | REAL | Timestamp when stall was first detected (0 = not stalled) |
 | `stall_retries` | INTEGER | Number of automatic retry attempts (0, 1, or 2) |
 
-Manual retry is available via `?mode=retry_stalled&nzo_id=XXX`, which sends
-Reannounce/Resume and resets the stall counters. In the web UI, the Retry
-button (↻) is available on all active downloads — not just stalled ones.
-For stalled downloads it appears as a filled blue button alongside Pause
-and Delete; for normal downloads it appears as a subtle outline button.
-The stall duration is displayed in the speed column when a download is
-stalled.
+Manual retry is available via `?mode=retry_stalled&nzo_id=XXX`. The retry
+handler checks Torbox availability and takes the best action:
+- **CDN-available** (completed/cached/seeding): Transitions the job to
+  Fetching so the CDN processor re-downloads the file. Cleans up any
+  previous partial download.
+- **Still in progress on Torbox**: Sends Reannounce/Resume as fallback.
+- **Not found on Torbox**: Returns a warning; stall counters still reset.
+
+In the web UI, the Retry button (↻) appears on all non-terminal downloads:
+- Stalled downloads: filled blue button ("Retry stalled download")
+- Fetching downloads: filled blue button ("Retry CDN download")
+- Other active downloads: subtle outline button ("Retry download")
 
 ### Completion: CDN Link and History
 
