@@ -9,15 +9,12 @@ The Docker image uses a multi-stage build pattern:
 
 The container starts as root via `docker-entrypoint.sh`:
 
-```bash
-#!/bin/sh
-set -e
-chown -R debridnzbd:debridnzbd /data 2>/dev/null || true
-exec gosu debridnzbd "$@"
-```
-
 1. **Fix ownership** — `chown -R debridnzbd:debridnzbd /data` ensures the named volume is writable by the application user. This handles the common case where Docker creates volumes owned by `root:root`.
-2. **Drop privileges** — `gosu debridnzbd` switches to UID 1000 before executing the CMD (uvicorn). This ensures the application never runs as root.
+2. **Drop privileges** — The entrypoint tries multiple methods to switch to UID 1000 (`debridnzbd`):
+   - **gosu** — preferred, proper signal handling and exit code forwarding
+   - **setpriv** — `util-linux`, works in most environments where gosu is blocked
+   - **su** — POSIX fallback, available everywhere
+   - If all methods fail (e.g., rootless Docker, Podman), it logs a warning and continues as root
 3. **Execute** — `exec` replaces the shell process with the application, preserving signal handling (SIGTERM for graceful shutdown).
 
 ### Important Notes
@@ -28,6 +25,7 @@ exec gosu debridnzbd "$@"
   chown -R 1000:1000 /path/to/downloads
   ```
 - **Named volumes** — Work automatically; the entrypoint fixes ownership on every container start.
+- **Rootless Docker / Podman** — If privilege-dropping methods are blocked by the container runtime, the entrypoint will log a warning and run as root. This is safe but not recommended for production.
 
 ### Docker Compose
 
@@ -80,3 +78,7 @@ If you see `PermissionError: [Errno 13] Permission denied: 'admin/debridnzbd.db'
 chown -R 1000:1000 /path/to/host/data
 docker compose restart debridnzbd
 ```
+
+**"operation not permitted" when switching user:**
+
+If you see `error: failed switching to "debridnzbd": operation not permitted` in the container logs, your container runtime is blocking `setuid`/`setgid` syscalls. This can happen in rootless Docker, Podman, or environments with restrictive seccomp/AppArmor profiles. The entrypoint script will automatically fall through to alternative privilege-dropping methods. If all methods fail, it will run as root with a warning.
